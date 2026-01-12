@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/services/api_service.dart';
@@ -141,6 +142,7 @@ class _ParentalScreenState extends State<ParentalScreen> {
     final today = DateFormat('EEEE, MMMM d, yyyy').format(DateTime.now());
     
     return Scaffold(
+      floatingActionButton: const VoiceStopButton(),
       body: GradientBackground(
         child: SafeArea(
           child: Column(
@@ -338,6 +340,20 @@ class _ParentalScreenState extends State<ParentalScreen> {
 
   Widget _buildBreakdownCard() {
     final breakdown = _summary['module_breakdown'] as List? ?? [];
+    final totalMinutes = _summary['total_minutes'] ?? 0;
+    final sessionCount = _moduleDetails.length;
+    
+    // Module colors for pie chart
+    final moduleColors = {
+      'object_detection': AppTheme.detectColor,
+      'location': const Color(0xFFEC4899),
+      'chat': AppTheme.info,
+      'ocr': AppTheme.ocrColor,
+      'mental': AppTheme.mentalColor,
+      'diary': AppTheme.diaryColor,
+      'medical': AppTheme.medicalColor,
+      'parental': AppTheme.parentalColor,
+    };
     
     return GradientCard(
       borderColor: AppTheme.diaryColor.withOpacity(0.3),
@@ -347,11 +363,11 @@ class _ParentalScreenState extends State<ParentalScreen> {
         children: [
           Row(
             children: [
-              const Text('📱', style: TextStyle(fontSize: 18)),
+              const Text('📊', style: TextStyle(fontSize: 18)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'MODULES',
+                  'USAGE BREAKDOWN',
                   style: TextStyle(
                     color: AppTheme.diaryColor,
                     fontSize: 14,
@@ -364,6 +380,74 @@ class _ParentalScreenState extends State<ParentalScreen> {
           ),
           const SizedBox(height: 16),
           
+          // Stats row
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.darkBg.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '$totalMinutes',
+                        style: TextStyle(
+                          color: AppTheme.info,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'ACTIVE MINUTES',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.5),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.darkBg.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '$sessionCount',
+                        style: TextStyle(
+                          color: AppTheme.diaryColor,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        'SESSIONS',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.5),
+                          fontSize: 9,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          
+          const SizedBox(height: 20),
+          
+          // Pie Chart
           if (breakdown.isEmpty)
             const EmptyState(
               icon: '📊',
@@ -371,7 +455,73 @@ class _ParentalScreenState extends State<ParentalScreen> {
               subtitle: 'Usage will appear here',
             )
           else
-            ...breakdown.map((item) => _buildModuleItem(item)).toList(),
+            Column(
+              children: [
+                SizedBox(
+                  height: 150,
+                  child: PieChart(
+                    PieChartData(
+                      sectionsSpace: 2,
+                      centerSpaceRadius: 35,
+                      sections: breakdown.map((item) {
+                        final module = item['module'] ?? '';
+                        final seconds = (item['seconds'] ?? 0) as int;
+                        final color = moduleColors[module.toLowerCase()] ?? AppTheme.info;
+                        final totalSeconds = breakdown.fold<int>(
+                          0, (sum, e) => sum + ((e['seconds'] ?? 0) as int));
+                        final percentage = totalSeconds > 0 
+                            ? (seconds / totalSeconds * 100) 
+                            : 0.0;
+                        
+                        return PieChartSectionData(
+                          value: seconds.toDouble(),
+                          color: color,
+                          radius: 45,
+                          title: percentage >= 10 ? '${percentage.toInt()}%' : '',
+                          titleStyle: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                // Legend
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: breakdown.map((item) {
+                    final module = item['module'] ?? '';
+                    final color = moduleColors[module.toLowerCase()] ?? AppTheme.info;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          module,
+                          style: TextStyle(
+                            color: Colors.white.withOpacity(0.8),
+                            fontSize: 10,
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
         ],
       ),
     );

@@ -33,7 +33,7 @@ Edit `location.html` and replace the placeholder with your actual API key:
 
 <!-- Replace YOUR_GOOGLE_MAPS_API_KEY with your actual key -->
 <script async defer
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz1234567&callback=initMap">
+    src="https://maps.googleapis.com/maps/api/js?key=&callback=initMap">
 </script>
 ```
 

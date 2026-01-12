@@ -216,6 +216,7 @@ class _MentalHealthScreenState extends State<MentalHealthScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: const VoiceStopButton(),
       body: GradientBackground(
         child: SafeArea(
           child: Column(

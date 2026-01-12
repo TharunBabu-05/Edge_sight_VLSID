@@ -69,7 +69,7 @@ body::after{
     box-shadow:4px 0 24px rgba(0,0,0,0.3);
 }
 .sidebar-header{
-    padding:12px 24px;
+    padding:24px;
     border-bottom:1px solid rgba(255,255,255,0.1);
     background:rgba(15,23,42,0.3);
 }
@@ -77,7 +77,7 @@ body::after{
     display:flex;
     align-items:center;
     gap:14px;
-    margin-bottom:8px;
+    margin-bottom:20px;
 }
 .logo-icon{
     width:48px;
@@ -617,12 +617,7 @@ body::after{
 @keyframes spin{
     to{transform:rotate(360deg);}
 }
-
-/* Modules placeholder (empty) */
-.modules-chart{width:240px;margin-left:auto;display:flex;justify-content:center;align-items:center;position:relative;}
-.modules-placeholder{width:220px;height:220px;border-radius:16px;background:transparent;border-radius:16px;display:block;}
 </style>
-<!-- Using SVG-based radial wheel instead of Chart.js -->
 </head>
 
 <body>
@@ -639,6 +634,7 @@ body::after{
                 <p>Voice AI Assistant</p>
             </div>
         </div>
+        <button class="new-chat-btn" onclick="newChat()">＋ New Chat</button>
     </div>
 
     <div class="sidebar-menu">
@@ -652,11 +648,19 @@ body::after{
             </div>
         </div>
 
-        <div class="menu-item" onclick="goDetect()">
-            <div class="menu-icon">📸</div>
+        <div class="menu-item">
+            <div class="menu-icon">🔊</div>
             <div class="menu-label">
-                <span>Object Detection</span>
-                <span>FPGA YOLO → Voice</span>
+                <span>Voice Response</span>
+                <span>Natural speaking</span>
+            </div>
+        </div>
+
+        <div class="menu-item">
+            <div class="menu-icon">🤖</div>
+            <div class="menu-label">
+                <span>Smart AI</span>
+                <span>Gemini-powered</span>
             </div>
         </div>
 
@@ -668,43 +672,11 @@ body::after{
             </div>
         </div>
 
-        <div class="menu-item" onclick="goLocation()">
-            <div class="menu-icon">📍</div>
+        <div class="menu-item" onclick="goDetect()">
+            <div class="menu-icon">📸</div>
             <div class="menu-label">
-                <span>Location Tracker</span>
-                <span>Real-time GPS</span>
-            </div>
-        </div>
-
-        <div class="menu-item" onclick="goMental()">
-            <div class="menu-icon">🧠</div>
-            <div class="menu-label">
-                <span>Mental Health</span>
-                <span>Voice → Emotion Analysis</span>
-            </div>
-        </div>
-
-        <div class="menu-item" onclick="goMedical()">
-            <div class="menu-icon">💊</div>
-            <div class="menu-label">
-                <span>Medical Assistance</span>
-                <span>Voice → Health Wellness</span>
-            </div>
-        </div>
-
-        <div class="menu-item" onclick="goDiary()">
-            <div class="menu-icon">📖</div>
-            <div class="menu-label">
-                <span>AI Diary</span>
-                <span>Voice → Personal Journal</span>
-            </div>
-        </div>
-
-        <div class="menu-item" onclick="goParental()">
-            <div class="menu-icon">👨‍👩‍👧</div>
-            <div class="menu-label">
-                <span>Parental Mode</span>
-                <span>Voice → Usage Analytics</span>
+                <span>Object Detection</span>
+                <span>FPGA YOLO → Voice</span>
             </div>
         </div>
     </div>
@@ -818,14 +790,14 @@ body::after{
                 </div>
             </div>
 
-            <div class="welcome-right" style="display:flex;align-items:center;gap:16px;">
-                <div style="flex:1;">
-                    <!-- Left side intentionally left empty to focus on the modules chart -->
+            <div class="welcome-right">
+                <div class="suggest-row">
+                    <button class="chip" onclick="useSuggestion('Tell me an interesting fact')">💡 Fact</button>
+                    <button class="chip" onclick="useSuggestion('Explain quantum computing')">🔬 Quantum</button>
+                    <button class="chip" onclick="useSuggestion('Write a creative story')">✍️ Story</button>
+                    <button class="chip" onclick="useSuggestion('Teach me Python basics')">🐍 Python</button>
                 </div>
-                <div class="modules-chart" aria-hidden="true">
-                    <div class="modules-placeholder" aria-hidden="true" title="Modules area"></div>
-                </div>   
-            </div> 
+            </div>
         </div>
 
         <!-- CHAT MESSAGES -->
@@ -860,10 +832,6 @@ body::after{
 let last_seq = 0;
 let isListening = false;
 let speaking = false;
-let lastStartTime = null;
-// Voice navigation: saying module names will navigate to their pages
-let allowVoiceNavigation = true; // voice-based navigation enabled
-
 
 window.addEventListener("load", () => {
     fetch("/get_latest")
@@ -880,21 +848,6 @@ function goOCR(){
 function goDetect(){
     window.location.href = "/detect";
 }
-function goDiary(){
-    window.location.href = "/diary";
-}
-function goMedical(){
-    window.location.href = "/medical";
-}
-function goMental(){
-    window.location.href = "/mental";
-}
-function goParental(){
-    window.location.href = "/parental";
-}
-function goLocation(){
-    window.location.href = "/location";
-}
 
 function toggleListening(){
     const btn = document.getElementById("listenBtn");
@@ -904,12 +857,6 @@ function toggleListening(){
     const text  = document.getElementById("statusText");
 
     if(!isListening){
-        // Capture start time
-        const now = new Date();
-        lastStartTime = now.getHours().toString().padStart(2,'0') + ':' + 
-                       now.getMinutes().toString().padStart(2,'0') + ':' + 
-                       now.getSeconds().toString().padStart(2,'0');
-        
         fetch("/start");
         isListening = true;
         btn.classList.add("active");
@@ -928,24 +875,6 @@ function toggleListening(){
         icon.className = "spinner";
         text.textContent = "Processing…";
         badge.style.display = "flex";
-
-        // Log activity
-        if(lastStartTime){
-            const now = new Date();
-            const endTime = now.getHours().toString().padStart(2,'0') + ':' + 
-                           now.getMinutes().toString().padStart(2,'0') + ':' + 
-                           now.getSeconds().toString().padStart(2,'0');
-            
-            fetch("/log_activity", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({
-                    module: "chat",
-                    start_time: lastStartTime,
-                    end_time: endTime
-                })
-            }).catch(err => console.log("Activity log error:", err));
-        }
     }
 }
 
@@ -1011,16 +940,8 @@ function poll(){
                 const transcriptLower = (d.transcript || "").toLowerCase();
                 const replyLower = (d.reply || "").toLowerCase();
 
-                const wordMatch = (phrase, text) => {
-                    if (!phrase || !text) return false;
-                    // escape regex metacharacters, then match whole word boundaries
-                    const escaped = phrase.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&");
-                    const re = new RegExp("\\b" + escaped + "\\b", "i");
-                    return re.test(text);
-                };
-
                 // ---- OCR COMMANDS ----
-                if (allowVoiceNavigation && (
+                if (
                     transcriptLower.includes("ocr") ||
                     transcriptLower.includes("scan text") ||
                     transcriptLower.includes("text scan") ||
@@ -1029,92 +950,21 @@ function poll(){
                     replyLower.includes("scan text") ||
                     replyLower.includes("text scan") ||
                     replyLower.includes("read text")
-                )) {
+                ) {
                     window.location.href = "/ocr";
                     return;
                 }
 
                 // ---- OBJECT DETECTION COMMANDS ----
-                if (allowVoiceNavigation && (
+                if (
                     transcriptLower.includes("object detection") ||
                     transcriptLower.includes("detect objects") ||
                     transcriptLower.includes("object detect") ||
                     replyLower.includes("object detection") ||
                     replyLower.includes("detect objects") ||
                     replyLower.includes("object detect")
-                )) {
+                ) {
                     window.location.href = "/detect";
-                    return;
-                }
-
-                // ---- LOCATION COMMANDS ----
-                if (allowVoiceNavigation && (
-                    transcriptLower.includes("open location") ||
-                    transcriptLower.includes("location") ||
-                    transcriptLower.includes("track location") ||
-                    transcriptLower.includes("location tracker") ||
-                    transcriptLower.includes("gps") ||
-                    replyLower.includes("location") ||
-                    replyLower.includes("gps")
-                )) {
-                    window.location.href = "/location";
-                    return;
-                }
-
-                // ---- DIARY COMMANDS ----
-                if (allowVoiceNavigation && (
-                    transcriptLower.includes("open diary") ||
-                    transcriptLower.includes("diary") ||
-                    transcriptLower.includes("journal") ||
-                    transcriptLower.includes("write diary") ||
-                    replyLower.includes("diary") ||
-                    replyLower.includes("journal")
-                )) {
-                    window.location.href = "/diary";
-                    return;
-                }
-
-                // ---- MEDICAL COMMANDS ----
-                if (allowVoiceNavigation && (
-                    wordMatch("medical assistance", transcriptLower) ||
-                    wordMatch("medical", transcriptLower) ||
-                    wordMatch("health", transcriptLower) ||
-                    wordMatch("wellness", transcriptLower) ||
-                    wordMatch("doctor", transcriptLower) ||
-                    wordMatch("medical", replyLower) ||
-                    wordMatch("health", replyLower)
-                )) {
-                    window.location.href = "/medical";
-                    return;
-                }
-
-                // ---- MENTAL HEALTH COMMANDS ----
-                if (allowVoiceNavigation && (
-                    transcriptLower.includes("mental health") ||
-                    transcriptLower.includes("mental checkup") ||
-                    transcriptLower.includes("mood analysis") ||
-                    transcriptLower.includes("emotion") ||
-                    transcriptLower.includes("feeling") ||
-                    transcriptLower.includes("psyche") ||
-                    transcriptLower.includes("mental") ||
-                    replyLower.includes("mental") ||
-                    replyLower.includes("emotion")
-                )) {
-                    window.location.href = "/mental";
-                    return;
-                }
-
-                // ---- PARENTAL MODE COMMANDS ----
-                if (allowVoiceNavigation && (
-                    transcriptLower.includes("parental mode") ||
-                    transcriptLower.includes("parental") ||
-                    transcriptLower.includes("usage") ||
-                    transcriptLower.includes("analytics") ||
-                    transcriptLower.includes("open parental") ||
-                    replyLower.includes("parental") ||
-                    replyLower.includes("analytics")
-                )) {
-                    window.location.href = "/parental";
                     return;
                 }
 
@@ -1126,10 +976,6 @@ function poll(){
     })
     .catch(err => console.log(err));
 }
-
-// Modules illustration (static) — interactive wheel removed per user request.
-// If you want this to be dynamic later, I can plug in an analytics-driven visual here.
-
 setInterval(poll,1000);
 
 </script>

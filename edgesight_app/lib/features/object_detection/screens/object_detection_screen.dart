@@ -128,6 +128,7 @@ class _ObjectDetectionScreenState extends State<ObjectDetectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButton: const VoiceStopButton(),
       body: GradientBackground(
         child: SafeArea(
           child: Column(
@@ -218,7 +219,7 @@ class _ObjectDetectionScreenState extends State<ObjectDetectionScreen> {
           ),
           const SizedBox(height: 16),
           
-          // Image Preview
+          // Image Preview - shows live feed or result
           Container(
             height: 220,
             width: double.infinity,
@@ -263,7 +264,7 @@ class _ObjectDetectionScreenState extends State<ObjectDetectionScreen> {
                             );
                           },
                         )
-                      : _buildPlaceholder(),
+                      : _buildLiveCameraPreview(),
             ),
           ),
           
@@ -305,6 +306,59 @@ class _ObjectDetectionScreenState extends State<ObjectDetectionScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Live camera preview from the board
+  Widget _buildLiveCameraPreview() {
+    // Use a key with timestamp to force refresh the image periodically
+    final cameraUrl = '${ApiService.getLiveCameraUrl()}?t=${DateTime.now().millisecondsSinceEpoch ~/ 500}';
+    
+    return Stack(
+      children: [
+        Image.network(
+          cameraUrl,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          errorBuilder: (_, __, ___) => _buildPlaceholder(),
+          loadingBuilder: (_, child, progress) {
+            if (progress == null) return child;
+            return Center(
+              child: CircularProgressIndicator(
+                color: AppTheme.detectColor,
+              ),
+            );
+          },
+        ),
+        // Live indicator
+        Positioned(
+          top: 8,
+          right: 8,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.red,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.circle, color: Colors.white, size: 8),
+                SizedBox(width: 4),
+                Text(
+                  'LIVE',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

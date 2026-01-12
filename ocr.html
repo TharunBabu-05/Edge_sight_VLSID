@@ -224,7 +224,7 @@ textarea{
 <div class="wrapper">
 
     <div class="header">
-        <div class="header-title">OCR SCANNER</div>
+        <div class="header-title">NEON OCR SCANNER</div>
         <div class="header-sub">Camera → Text → Auto Voice → Chatbot</div>
         <div style="margin-top:16px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
             <span style="padding:6px 14px;background:rgba(255,255,255,0.1);backdrop-filter:blur(10px);border-radius:999px;font-size:12px;font-weight:600;border:1px solid rgba(255,255,255,0.2);">📸 Real-time Capture</span>
@@ -262,28 +262,15 @@ let hasCaptured = false;
 let hasSpoken = false;
 let hasRedirected = false;
 let pollInterval = null;
-let lastStartTime = null;
 
 window.onload = () => {
     document.getElementById("ocrtext").value = "";
     document.getElementById("imgbox").style.display = "none";
     
     if (!hasCaptured) {
-        const now = new Date();
-        lastStartTime = now.getHours().toString().padStart(2,'0') + ':' + 
-                       now.getMinutes().toString().padStart(2,'0') + ':' + 
-                       now.getSeconds().toString().padStart(2,'0');
-        
         hasCaptured = true;
         fetch("/ocr_capture")
-            .then(res => {
-                if (!res.ok) {
-                    return res.text().then(t => {
-                        console.error("Capture failed:", t);
-                        alert("Capture failed: " + t);
-                    });
-                }
-
+            .then(() => {
                 setTimeout(() => {
                     const imgBox = document.getElementById("imgbox");
                     imgBox.src = "/ocr_result.jpg?" + Date.now();
@@ -295,10 +282,7 @@ window.onload = () => {
                     };
                 }, 800);
             })
-            .catch(err => {
-                console.log("Capture error:", err);
-                alert("Capture error: " + err);
-            });
+            .catch(err => console.log("Capture error:", err));
     }
 };
 
@@ -343,24 +327,6 @@ pollInterval = setInterval(() => {
                 speech.onend = () => {
                     if (!hasRedirected) {
                         hasRedirected = true;
-                        
-                        if(lastStartTime){
-                            const endNow = new Date();
-                            const endTime = endNow.getHours().toString().padStart(2,'0') + ':' + 
-                                           endNow.getMinutes().toString().padStart(2,'0') + ':' + 
-                                           endNow.getSeconds().toString().padStart(2,'0');
-                            
-                            fetch("/log_activity", {
-                                method: "POST",
-                                headers: {"Content-Type": "application/json"},
-                                body: JSON.stringify({
-                                    module: "ocr",
-                                    start_time: lastStartTime,
-                                    end_time: endTime
-                                })
-                            }).catch(err => console.log("Activity log error:", err));
-                        }
-                        
                         setTimeout(() => {
                             window.location.href = "/";
                         }, 1500);
@@ -381,4 +347,3 @@ window.addEventListener("beforeunload", stopPolling);
 
 </body>
 </html>
-

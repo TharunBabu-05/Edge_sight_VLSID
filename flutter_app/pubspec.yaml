@@ -1,0 +1,46 @@
+name: edge_sight_app
+description: A Flutter mobile app for EDGE SIGHT with voice assistant, OCR, and object detection
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  
+  # UI & Material Design
+  cupertino_icons: ^1.0.2
+  
+  # HTTP requests
+  http: ^1.1.0
+  
+  # State management
+  provider: ^6.1.1
+  
+  # Text to speech
+  flutter_tts: ^4.0.2
+  
+  # Audio recording
+  flutter_sound: ^9.2.13
+  
+  # Permissions
+  permission_handler: ^11.0.1
+  
+  # Path provider
+  path_provider: ^2.1.1
+  
+  # Database
+  sqflite: ^2.3.0
+  
+  # Shared preferences
+  shared_preferences: ^2.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true

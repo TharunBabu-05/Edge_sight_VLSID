@@ -177,6 +177,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
           ),
         ),
       ),
+      floatingActionButton: const VoiceStopButton(),
     );
   }
 

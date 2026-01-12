@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/providers/app_state_provider.dart';
 import '../../../core/services/speech_service.dart';
 import '../../../core/services/gemini_service.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../diary/screens/diary_screen.dart';
 import '../../medical/screens/medical_screen.dart';
@@ -72,7 +73,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         onResult: (text) {
           setState(() => _currentTranscript = text);
         },
+        listenContinuously: true, // Keep listening until manually stopped
         onDone: () {
+          // This won't be called when listenContinuously is true
           setState(() => _isListening = false);
           _pulseController.stop();
           if (_currentTranscript.isNotEmpty) {
@@ -196,6 +199,189 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     });
   }
 
+  void _showSettingsDialog() {
+    final ipController = TextEditingController(text: SettingsService.getBackendIp());
+    final portController = TextEditingController(text: SettingsService.getBackendPort().toString());
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1E2E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: AppTheme.primaryPurple.withOpacity(0.3)),
+        ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryPurple.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.settings, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            const Text(
+              'Server Settings',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Configure the backend server connection',
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.7),
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: ipController,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                labelText: 'IP Address',
+                labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+                hintText: '192.168.0.105',
+                hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
+                prefixIcon: Icon(Icons.computer, color: AppTheme.primaryPurple),
+                filled: true,
+                fillColor: Colors.white.withOpacity(0.1),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppTheme.primaryPurple),
+                ),
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: portController,
+              style: const TextStyle(color: Colors.white),
+              decoration: InputDecoration(
+                labelText: 'Port',
+                labelStyle: TextStyle(color: Colors.white.withOpacity(0.7)),
+                hintText: '5000',
+                hintStyle: TextStyle(color: Colors.white.withOpacity(0.3)),
+                prefixIcon: Icon(Icons.lan, color: AppTheme.primaryPurple),
+                filled: true,
+                fillColor: Colors.white.withOpacity(0.1),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: AppTheme.primaryPurple),
+                ),
+              ),
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.info.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppTheme.info.withOpacity(0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, color: AppTheme.info, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Current: ${SettingsService.getBackendUrl()}',
+                      style: TextStyle(
+                        color: AppTheme.info,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await SettingsService.resetToDefaults();
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Reset to default: ${SettingsService.getBackendUrl()}'),
+                  backgroundColor: AppTheme.info,
+                ),
+              );
+              setState(() {});
+            },
+            child: Text(
+              'Reset',
+              style: TextStyle(color: Colors.white.withOpacity(0.7)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: Colors.white.withOpacity(0.7)),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              final ip = ipController.text.trim();
+              final port = int.tryParse(portController.text.trim()) ?? 5000;
+              
+              if (ip.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('Please enter an IP address'),
+                    backgroundColor: AppTheme.error,
+                  ),
+                );
+                return;
+              }
+              
+              await SettingsService.setBackendIp(ip);
+              await SettingsService.setBackendPort(port);
+              
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Server updated: ${SettingsService.getBackendUrl()}'),
+                  backgroundColor: AppTheme.success,
+                ),
+              );
+              setState(() {});
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryPurple,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            child: const Text(
+              'Save',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _useSuggestion(String text) {
     _processUserInput(text);
   }
@@ -275,6 +461,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             isActive: true,
             activeColor: AppTheme.success,
           ),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.settings, color: Colors.white),
+            onPressed: () => _showSettingsDialog(),
+            tooltip: 'Settings',
+          ),
         ],
       ),
     );
@@ -348,6 +540,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
                 const SizedBox(height: 20),
                 
+                // Tech Stack Section
+                Text(
+                  'TECH STACK',
+                  style: TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withOpacity(0.5),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _buildTechStackRow(),
+                const SizedBox(height: 24),
+                
                 // Quick Access Grid inside card
                 Text(
                   'QUICK ACCESS',
@@ -420,14 +626,55 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildBadgesSection() {
-    return Row(
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
       children: [
-        Expanded(child: _buildBadge('🏆', 'FPGA', 'VectorBlox')),
-        const SizedBox(width: 12),
-        Expanded(child: _buildBadge('🤖', 'AI', 'Gemini 2.0')),
-        const SizedBox(width: 12),
-        Expanded(child: _buildBadge('👁️', 'Vision', 'DeepFace')),
+        _buildBadge('🏆', 'AI-Powered', 'Gemini Integration'),
+        _buildBadge('⚡', 'FPGA Accelerated', 'Real-time Processing'),
+        _buildBadge('🎯', 'Multi-Modal', 'Voice + Vision'),
+        _buildBadge('🚀', 'Production Ready', 'Enterprise Grade'),
       ],
+    );
+  }
+
+  Widget _buildTechStackRow() {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: [
+        _buildTechItem('🧠', 'Gemini'),
+        _buildTechItem('⚡', 'FPGA'),
+        _buildTechItem('👁️', 'OpenCV'),
+        _buildTechItem('📝', 'OCR'),
+        _buildTechItem('🎯', 'YOLO'),
+      ],
+    );
+  }
+
+  Widget _buildTechItem(String icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(0.1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(icon, style: const TextStyle(fontSize: 16)),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -467,30 +714,47 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _buildBadge(String icon, String title, String subtitle) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.1),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withOpacity(0.15)),
       ),
-      child: Column(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(icon, style: const TextStyle(fontSize: 24)),
-          const SizedBox(height: 4),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Center(
+              child: Text(icon, style: const TextStyle(fontSize: 20)),
             ),
           ),
-          Text(
-            subtitle,
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
-              fontSize: 10,
-            ),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.6),
+                  fontSize: 10,
+                ),
+              ),
+            ],
           ),
         ],
       ),

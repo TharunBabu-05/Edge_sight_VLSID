@@ -51,6 +51,8 @@ class _LocationScreenState extends State<LocationScreen> {
   @override
   void dispose() {
     _positionStream?.cancel();
+    _voiceRecordingTimer?.cancel();
+    _countdownTimer?.cancel();
     _logActivity();
     super.dispose();
   }
@@ -169,6 +171,10 @@ class _LocationScreenState extends State<LocationScreen> {
     }
   }
 
+  Timer? _voiceRecordingTimer;
+  int _recordingCountdown = 5;
+  Timer? _countdownTimer;
+
   Future<void> _startVoiceNavigation() async {
     if (_isRecordingVoice) {
       await _stopVoiceRecording();
@@ -177,32 +183,107 @@ class _LocationScreenState extends State<LocationScreen> {
 
     setState(() {
       _isRecordingVoice = true;
-      _destination = '';
+      _destination = 'Listening...';
       _routeInstructions = '';
       _places = [];
       _showPlaces = false;
+      _recordingCountdown = 5;
     });
 
-    SpeechService.speak('Listening for your destination or search query.');
-
-    await SpeechService.startListening(
-      onResult: (text) {
-        setState(() => _destination = text);
-      },
-      onDone: () async {
+    // Start recording on the BOARD's microphone via API
+    try {
+      final startResult = await ApiService.startNavRecording();
+      
+      if (startResult['status'] == 'recording_started') {
+        SpeechService.speak('Recording started. Say your destination.');
+        
+        // Start countdown display
+        _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+          setState(() {
+            _recordingCountdown--;
+            _destination = 'Recording... $_recordingCountdown s';
+          });
+        });
+        
+        // Auto-stop after 5 seconds like the HTML version
+        _voiceRecordingTimer = Timer(const Duration(seconds: 5), () async {
+          if (_isRecordingVoice) {
+            await _stopVoiceRecording();
+          }
+        });
+      } else {
         setState(() => _isRecordingVoice = false);
-        if (_destination.isNotEmpty) {
-          await _processVoiceCommand(_destination);
-        }
-      },
-    );
+        SpeechService.speak('Failed to start recording on board.');
+        _showError('Failed to start recording: ${startResult['status'] ?? startResult['error']}');
+      }
+    } catch (e) {
+      setState(() => _isRecordingVoice = false);
+      SpeechService.speak('Error connecting to board microphone.');
+      _showError('Error: $e');
+    }
   }
 
   Future<void> _stopVoiceRecording() async {
-    await SpeechService.stopListening();
-    setState(() => _isRecordingVoice = false);
+    _voiceRecordingTimer?.cancel();
+    _countdownTimer?.cancel();
+    
+    if (!_isRecordingVoice) return;
+    
+    setState(() {
+      _isRecordingVoice = false;
+      _destination = 'Processing...';
+    });
+
+    // Stop recording on the BOARD and get transcribed text + navigation
+    try {
+      final result = await ApiService.stopNavRecording(_latitude, _longitude);
+      
+      if (result['success'] == true) {
+        final transcript = result['transcript'] ?? '';
+        setState(() => _destination = transcript);
+        
+        if (result['is_places_query'] == true) {
+          // Handle places search result
+          setState(() {
+            _places = result['places'] ?? [];
+            _showPlaces = true;
+            _isNavigating = false;
+          });
+
+          final count = _places.length;
+          SpeechService.speak('Found $count places nearby. Tap on any place to navigate.');
+        } else if (transcript.isNotEmpty) {
+          // Handle navigation result
+          setState(() {
+            _routeInstructions = result['route'] ?? '';
+            _distance = result['distance'] ?? '--';
+            _duration = result['duration'] ?? '--';
+            _isNavigating = false;
+          });
+
+          // Speak navigation instructions
+          final instructions = result['route'] ?? 'Route found';
+          SpeechService.speak(
+            'Navigation to $transcript. Distance is $_distance. '
+            'Estimated time is $_duration. $instructions',
+          );
+        } else {
+          SpeechService.speak('No destination heard. Please try again.');
+          setState(() => _destination = '');
+        }
+      } else {
+        SpeechService.speak('Navigation failed. ${result['error'] ?? ''}');
+        _showError('Navigation failed: ${result['error'] ?? 'Unknown error'}');
+        setState(() => _destination = '');
+      }
+    } catch (e) {
+      SpeechService.speak('Error processing voice command.');
+      _showError('Error: $e');
+      setState(() => _destination = '');
+    }
   }
 
+  // Keep this method for manual text input navigation
   Future<void> _processVoiceCommand(String command) async {
     setState(() => _isNavigating = true);
 
@@ -826,14 +907,47 @@ class _LocationScreenState extends State<LocationScreen> {
   }
 
   Widget _buildVoiceFAB() {
-    return FloatingActionButton.large(
-      onPressed: _startVoiceNavigation,
-      backgroundColor: _isRecordingVoice ? AppTheme.error : const Color(0xFF8B5CF6),
-      child: Icon(
-        _isRecordingVoice ? Icons.stop : Icons.mic,
-        color: Colors.white,
-        size: 32,
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Voice Stop Button (for TTS)
+        FloatingActionButton(
+          heroTag: 'stopTTS',
+          onPressed: () {
+            SpeechService.stop();
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Row(
+                  children: [
+                    Icon(Icons.volume_off, color: Colors.white, size: 20),
+                    SizedBox(width: 8),
+                    Text('Voice stopped'),
+                  ],
+                ),
+                backgroundColor: AppTheme.error,
+                duration: const Duration(seconds: 1),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            );
+          },
+          backgroundColor: AppTheme.error,
+          mini: true,
+          child: const Icon(Icons.stop, color: Colors.white),
+        ),
+        const SizedBox(height: 12),
+        // Mic Button (for voice navigation)
+        FloatingActionButton.large(
+          heroTag: 'voiceNav',
+          onPressed: _startVoiceNavigation,
+          backgroundColor: _isRecordingVoice ? AppTheme.warning : const Color(0xFF8B5CF6),
+          child: Icon(
+            _isRecordingVoice ? Icons.mic : Icons.mic,
+            color: Colors.white,
+            size: 32,
+          ),
+        ),
+      ],
     );
   }
 }

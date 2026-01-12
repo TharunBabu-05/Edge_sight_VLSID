@@ -1,5 +1,81 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../services/speech_service.dart';
+
+/// Floating Action Button to stop voice/TTS
+/// Add this to every module screen as a FloatingActionButton
+class VoiceStopButton extends StatefulWidget {
+  const VoiceStopButton({super.key});
+
+  @override
+  State<VoiceStopButton> createState() => _VoiceStopButtonState();
+}
+
+class _VoiceStopButtonState extends State<VoiceStopButton> 
+    with SingleTickerProviderStateMixin {
+  late AnimationController _animationController;
+  late Animation<double> _scaleAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat(reverse: true);
+    
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.15).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _animationController.dispose();
+    super.dispose();
+  }
+
+  void _stopVoice() {
+    SpeechService.stop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Row(
+          children: [
+            Icon(Icons.volume_off, color: Colors.white, size: 20),
+            SizedBox(width: 8),
+            Text('Voice stopped'),
+          ],
+        ),
+        backgroundColor: AppTheme.error,
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _scaleAnimation,
+      builder: (context, child) {
+        return Transform.scale(
+          scale: SpeechService.isSpeaking ? _scaleAnimation.value : 1.0,
+          child: FloatingActionButton(
+            onPressed: _stopVoice,
+            backgroundColor: AppTheme.error,
+            elevation: 8,
+            child: const Icon(
+              Icons.stop,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
 
 class GradientButton extends StatelessWidget {
   final String text;

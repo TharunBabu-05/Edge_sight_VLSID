@@ -152,6 +152,7 @@ class _MedicalScreenState extends State<MedicalScreen> {
           ),
         ),
       ),
+      floatingActionButton: const VoiceStopButton(),
     );
   }
 

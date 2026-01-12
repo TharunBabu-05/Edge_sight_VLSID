@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/providers/app_state_provider.dart';
+import 'core/services/settings_service.dart';
 import 'features/home/screens/home_screen.dart';
 
 void main() async {
@@ -13,6 +14,9 @@ void main() async {
   
   // Load environment variables
   await dotenv.load(fileName: ".env");
+  
+  // Initialize settings service for IP configuration
+  await SettingsService.initialize();
   
   // Set preferred orientations
   await SystemChrome.setPreferredOrientations([

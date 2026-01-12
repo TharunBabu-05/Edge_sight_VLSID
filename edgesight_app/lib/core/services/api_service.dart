@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'settings_service.dart';
 
 class ApiService {
-  static String get baseUrl => dotenv.env['BACKEND_URL'] ?? 'http://10.0.2.2:5000';
+  // Board IP address - configurable via settings, default: 192.168.0.105:5000
+  static String get baseUrl => SettingsService.getBackendUrl();
   
   // ============ VOICE ASSISTANT ============
   
@@ -239,6 +240,16 @@ class ApiService {
   
   static String getOcrResultImageUrl() {
     return '$baseUrl/ocr_result.jpg';
+  }
+  
+  /// Get live camera feed URL for real-time preview
+  static String getLiveCameraUrl() {
+    return '$baseUrl/video_feed';
+  }
+  
+  /// Get camera snapshot URL
+  static String getCameraSnapshotUrl() {
+    return '$baseUrl/camera_snapshot';
   }
   
   // ============ OBJECT DETECTION ============

@@ -58,7 +58,7 @@ pip install googlemaps
 
 The system uses the Google Maps API key already configured in location.html:
 ```
-AIzaSyCuSnIyiJnQs6RTrtsN7m_aSIOfP4RT_9U
+
 ```
 
 This key is used for:

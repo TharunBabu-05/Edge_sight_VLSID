@@ -67,9 +67,9 @@ BACKEND_URL=http://10.0.2.2:5000
 
 **Note**: `10.0.2.2` is the Android emulator's alias for your host machine's `localhost`.
 
-For physical devices, use your computer's local IP address:
+For physical devices, use the board's IP address:
 ```env
-BACKEND_URL=http://192.168.x.x:5000
+BACKEND_URL=http://192.168.0.106:5000
 ```
 
 ### 2. Start the Python Backend
